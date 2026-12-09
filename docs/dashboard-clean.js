@@ -31,7 +31,17 @@
       .replace(/\bLowes\b/gi, 'Retailer');
   }
 
-  window.portfolioCleanDashboard = function (key, source) {
+  // Plotly's U.S. 110m TopoJSON, bundled from https://cdn.plot.ly/un/usa_110m.json.
+  // Seed the cache inside each demo document, including the standalone blob view.
+  let marketTopology;
+  function loadMarketTopology() {
+    marketTopology ??= fetch('./usa_110m.json')
+      .then(response => response.ok ? response.json() : null)
+      .catch(() => null);
+    return marketTopology;
+  }
+
+  window.portfolioCleanDashboard = async function (key, source) {
     if (key !== 'field' && key !== 'market') return source;
     let html = source;
     let css = '';
@@ -43,6 +53,12 @@
       css = '.logoCrop #logo{display:none!important}';
     } else {
       html = anonymizeNAMNames(html);
+      const topology = await loadMarketTopology();
+      if (topology?.type === 'Topology') {
+        const json = JSON.stringify(topology).replace(/</g, '\\u003c');
+        html = html.replace(/<head>/i, head => head +
+          '<script>window.PlotlyGeoAssets = {topojson: {usa_110m: ' + json + '}};</script>');
+      }
       html = html.replace(
         /<img alt="Lowe['\u2019]s Pro Construction Insights" src="data:image\/png;base64,[A-Za-z0-9+/=]+"\s*\/?\s*>/i,
         '<div class="portfolio-neutral-market-brand" aria-hidden="true"></div>'
